@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Secret Santa de Noël</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;800&display=swap">
+<style>
+/* Layout : une seule colonne centrée, la roue au-dessus, un panneau qui change en dessous. Un seul univers visuel (nuit de sapin), volontairement sans thème clair. */
+:root{
+  color-scheme:dark;
+  --night:#0b241d; --pine:#17473a; --cream:#f6ecd6; --red:#b3262b; --green:#1f6b45; --gold:#e0b04a; --ink:#1d1611;
+  --muted:#b9cdbf;
+  --display:"Mountains of Christmas","Brush Script MT",cursive;
+  --body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+html,body{min-height:100%}
+[hidden]{display:none!important}
+body{
+  background:radial-gradient(120% 80% at 50% 0%,var(--pine) 0%,var(--night) 70%) var(--night);
+  background-attachment:fixed;
+  color:var(--cream); font-family:var(--body); font-size:17px; line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:28px 48px;
+}
+#sky{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:0}
+.wrap{position:relative; z-index:1; max-width:440px; margin:0 auto; display:flex; flex-direction:column; align-items:center; gap:22px; text-align:center}
+.eyebrow{margin:0; font-size:13px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--gold)}
+h1{margin:2px 0 0; font-family:var(--display); font-weight:700; font-size:clamp(46px,14vw,64px); line-height:1; color:var(--cream); text-wrap:balance}
+header{display:flex; flex-direction:column; gap:4px}
+
+.wheel-box{position:relative; width:100%; max-width:360px; aspect-ratio:1}
+.wheel-box svg{width:100%; height:100%; display:block; filter:drop-shadow(0 14px 22px rgba(0,0,0,.45))}
+.pointer{position:absolute; left:50%; top:-6px; width:0; height:0; transform:translateX(-50%); z-index:2;
+  border-left:15px solid transparent; border-right:15px solid transparent; border-top:30px solid var(--gold);
+  filter:drop-shadow(0 3px 3px rgba(0,0,0,.5))}
+.seg-name{font-family:var(--body); font-weight:800; font-size:17px}
+.bulb{animation:blink 1.4s infinite alternate}
+.bulb:nth-child(even){animation-delay:.7s}
+@keyframes blink{from{opacity:1}to{opacity:.35}}
+
+.panel{width:100%; display:flex; flex-direction:column; gap:14px; align-items:center}
+.panel p{margin:0; max-width:34ch}
+form{width:100%; display:flex; flex-direction:column; gap:12px; align-items:center}
+label{font-weight:700}
+input{
+  width:100%; max-width:300px; font:800 22px var(--body); letter-spacing:.12em; text-align:center; text-transform:uppercase;
+  padding:12px 14px; border-radius:14px; border:2px solid var(--gold); background:rgba(0,0,0,.28); color:var(--cream);
+}
+input::placeholder{color:rgba(246,236,214,.35)}
+button{
+  font:800 19px var(--body); color:var(--cream); background:var(--red); border:0; border-radius:999px;
+  padding:14px 30px; cursor:pointer; box-shadow:0 5px 0 #7a171b; transition:transform .08s, box-shadow .08s;
+}
+button:active{transform:translateY(3px); box-shadow:0 2px 0 #7a171b}
+button:disabled{opacity:.55; cursor:default}
+button.quiet{background:transparent; color:var(--ink); box-shadow:none; border:2px solid var(--ink); font-size:16px; padding:10px 22px}
+:focus-visible{outline:3px solid var(--gold); outline-offset:3px}
+.err{color:#ffb4a8; font-weight:700; min-height:1.5em}
+.hello{font-size:20px}
+.hello b{color:var(--gold)}
+.small{font-size:14px; color:var(--muted)}
+
+.tag{width:100%; background:var(--cream); color:var(--ink); border-radius:18px; padding:24px 20px 22px; display:flex; flex-direction:column; gap:10px; align-items:center;
+  box-shadow:0 14px 30px rgba(0,0,0,.45); animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+.tag p{margin:0}
+.tag .lead{font-weight:700}
+.tag .name{font-family:var(--display); font-weight:700; font-size:clamp(48px,15vw,66px); line-height:1.05; color:var(--red); overflow-wrap:anywhere}
+.tag .hush{font-size:15px; max-width:30ch}
+@keyframes pop{from{transform:scale(.7); opacity:0}to{transform:scale(1); opacity:1}}
+@media (prefers-reduced-motion:reduce){.bulb,.tag{animation:none}}
+</style>
+
+</head>
+<body style="margin:0">
+<canvas id="sky" aria-hidden="true"></canvas>
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Noël 2026 · Tirage au sort</p>
+    <h1>Secret Santa</h1>
+  </header>
+
+  <div class="wheel-box">
+    <div class="pointer" aria-hidden="true"></div>
+    <svg id="wheel" viewBox="-160 -160 320 320" role="img" aria-label="Roue du tirage au sort"></svg>
+  </div>
+
+  <section id="gate" class="panel">
+    <form id="codeForm" novalidate>
+      <label for="code">Entre ton code secret</label>
+      <input id="code" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MOT-00" maxlength="14">
+      <button id="enter" type="submit">C'est parti</button>
+      <p id="err" class="err" role="alert"></p>
+    </form>
+    <p class="small">Vincent t'a envoyé un code rien que pour toi. Il ouvre ta roue, et personne d'autre ne verra ton résultat.</p>
+  </section>
+
+  <section id="play" class="panel" hidden>
+    <p id="hello" class="hello"></p>
+    <button id="spin" type="button">Lancer la roue</button>
+    <p class="small">Assure-toi que personne ne regarde par-dessus ton épaule.</p>
+  </section>
+
+  <section id="result" class="tag" hidden aria-live="polite">
+    <p class="lead">Tu offres ton cadeau à</p>
+    <p id="target" class="name"></p>
+    <p class="hush">Chut, c'est un secret. Retiens bien ce prénom, puis referme la page.</p>
+    <button id="hide" class="quiet" type="button">Cacher mon résultat</button>
+  </section>
+</main>
+
+<script>
+const DATA = {"names":["Frédéric","Fabienne","Laurane","Evann","Vincent","Valentin","Alain","Florence"],"e":{"7zsmu9teu6":"bfaa358a5fa8217caf708bef357cb11fe2b4733d6069a918fbeae62c15b45c61b264e0584d9763c2328cb8044838f2cca42bdb689d560067","wbv9wauw7q":"fb93745c7410485b915a77913b987aa5ce09ef040d3a2b4559edc873185b00b26ccabd22f3c1433ab6f6bf7b88e8f5743b17686ce57fbe5e","1whmdwbau3z":"19904497f628da3e71d9a81909f0f38ecbe2984a37cc79af72a8ed525ff1bf810e542f493931d30b7502c16a044eae8f6f4b7cd9c31b3c0f","ftcju7kbul":"65a84a1126b686ab69ab546c2df25fe8a915bdb2370ed5f50b09c2bc4d1ec0a04a31141a3ee93bc1ffd9493b753959c9765682fe0386b622","2wxot7qp4z":"df8824c081284b33106539edc57d7e32b467d4406873db97ddf5bb4ccbc33d5616c7aa32631d3a34735c6f13c609b04383022d36dea70810","2gkc8se6qxx":"f3df09941b8f98c201282d6b08dade24a8c9076f1bcc17298b1af774885ba8115578ae659af54bc38c9be3e7bc912bec1c80d7dd25deda6b","1npol4gbecd":"a09a37579c3f3fdf4b1b49b17b041ddbf0834452a6fd9d795f7a692acd297564dea207e17930534b2e59550f9bf65c101398c1844adfdf9e","131cf19tlz6":"8ad820ef234f58cda2307bdc324ea67592e311378da11526bfd7382da4ab4194b24d8eae70d20450e72663d94145b336b02abf29049400f0"}};
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = id => document.getElementById(id);
+
+/* --- décodage du tirage (chaque résultat ne s'ouvre qu'avec le code de la personne) --- */
+function norm(s){return s.toUpperCase().normalize('NFD').replace(/[^A-Z0-9]/g,'');}
+function h(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0,ch;i<str.length;i++){ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);}
+function prng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+function open(code){
+  try{
+    const hex = DATA.e[h(code,7).toString(36)];
+    if(!hex) return null;
+    const rnd = prng(h(code,99)%4294967296);
+    const bytes = new Uint8Array(hex.length/2);
+    for(let i=0;i<bytes.length;i++) bytes[i] = parseInt(hex.substr(i*2,2),16) ^ (rnd()*256|0);
+    const o = JSON.parse(new TextDecoder().decode(bytes));
+    return (o && o.n && o.t) ? o : null;
+  }catch(e){ return null; }
+}
+
+/* --- roue --- */
+const NS='http://www.w3.org/2000/svg';
+const FILL=['#b3262b','#f6ecd6','#1f6b45','#e0b04a'];
+const TEXT=['#f6ecd6','#1d1611','#f6ecd6','#1d1611'];
+const svg=$('wheel');
+let rotG=null, rot=0, seg=0, mode='idle';
+function el(tag,attrs){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);return e;}
+function pt(r,deg){const a=deg*Math.PI/180;return (r*Math.sin(a)).toFixed(2)+','+(-r*Math.cos(a)).toFixed(2);}
+function buildWheel(names){
+  svg.textContent='';
+  const n=names.length; seg=360/n; rot=0;
+  svg.appendChild(el('circle',{r:158,fill:'#7a171b'}));
+  svg.appendChild(el('circle',{r:150,fill:'#0b241d'}));
+  rotG=el('g',{});
+  names.forEach((name,i)=>{
+    let c=i%3; if(i===n-1 && c===0) c=3;
+    rotG.appendChild(el('path',{d:'M0,0 L'+pt(142,i*seg)+' A142,142 0 0 1 '+pt(142,(i+1)*seg)+' Z',fill:FILL[c],stroke:'#0b241d','stroke-width':2}));
+    const t=el('text',{class:'seg-name',fill:TEXT[c],'text-anchor':'middle','dominant-baseline':'central',
+      transform:'rotate('+((i+.5)*seg)+') translate(0,-88) rotate(-90)'});
+    t.textContent=name; rotG.appendChild(t);
+  });
+  svg.appendChild(rotG);
+  const bulbs=el('g',{});
+  for(let i=0;i<16;i++){const p=pt(154,i*22.5+11.25).split(',');bulbs.appendChild(el('circle',{class:'bulb',cx:p[0],cy:p[1],r:3.4,fill:i%2?'#f6ecd6':'#e0b04a'}));}
+  svg.appendChild(bulbs);
+  svg.appendChild(el('circle',{r:24,fill:'#e0b04a',stroke:'#7a171b','stroke-width':4}));
+  const star=el('path',{d:'M0,-13 L3.8,-4.2 13,-4 5.8,2 8.2,11.5 0,6 -8.2,11.5 -5.8,2 -13,-4 -3.8,-4.2 Z',fill:'#7a171b'});
+  svg.appendChild(star);
+  setRot(0);
+}
+function setRot(d){rot=d; rotG.setAttribute('transform','rotate('+d.toFixed(2)+')');}
+
+/* --- son (tic de la roue), démarré par le clic --- */
+let actx=null;
+function tick(vol){
+  if(!actx) return;
+  try{
+    const o=actx.createOscillator(), g=actx.createGain(), t=actx.currentTime;
+    o.type='triangle'; o.frequency.value=880; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+.06);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+.07);
+  }catch(e){}
+}
+function chime(){
+  if(!actx) return;
+  try{[659,784,988,1319].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+i*.12;
+    o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.0001,t+.7);
+    o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+.75);});}catch(e){}
+}
+
+/* --- déroulé --- */
+let me=null;
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+$('codeForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const code=norm($('code').value);
+  if(!code){$('err').textContent='Entre le code reçu dans ton message.';return;}
+  const o=open(code);
+  if(!o){$('err').textContent='Ce code n\'existe pas. Vérifie le message de Vincent.';return;}
+  me=o; $('err').textContent='';
+  me.names=shuffle(DATA.names.filter(n=>n!==o.n));
+  mode='ready'; buildWheel(me.names);
+  $('hello').innerHTML='Bonjour <b></b> ! La roue va choisir à qui tu offres un cadeau.';
+  $('hello').querySelector('b').textContent=o.n;
+  $('gate').hidden=true; $('play').hidden=false; $('spin').disabled=false;
+  $('spin').focus();
+});
+
+$('spin').addEventListener('click',()=>{
+  if(mode!=='ready') return;
+  mode='spin'; $('spin').disabled=true;
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)(); actx.resume();}catch(e){actx=null;}
+  const idx=me.names.indexOf(me.t);
+  const jitter=(Math.random()-.5)*seg*.6;
+  const total=360*(reduced?1:7)-(idx+.5)*seg+jitter;
+  const dur=reduced?1200:7500, t0=performance.now(); let last=0;
+  function frame(now){
+    const p=Math.min(1,(now-t0)/dur), a=total*(1-Math.pow(1-p,4));
+    setRot(a);
+    const k=Math.floor(a/seg); if(k!==last){last=k; tick(.08);}
+    if(p<1) requestAnimationFrame(frame); else done();
+  }
+  requestAnimationFrame(frame);
+});
+
+function done(){
+  mode='done';
+  setTimeout(()=>{
+    $('target').textContent=me.t;
+    $('play').hidden=true; $('result').hidden=false;
+    chime(); if(!reduced) burst();
+    $('result').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'});
+  },500);
+}
+
+$('hide').addEventListener('click',()=>{
+  me=null; $('target').textContent=''; $('code').value='';
+  $('result').hidden=true; $('gate').hidden=false;
+  mode='idle'; buildWheel(DATA.names);
+  window.scrollTo({top:0,behavior:reduced?'auto':'smooth'});
+});
+
+/* --- neige et confettis --- */
+const cv=$('sky'), cx=cv.getContext('2d'); let W=0,H=0,flakes=[],bits=[];
+function size(){const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);}
+function burst(){
+  const cols=['#e0b04a','#b3262b','#f6ecd6','#3fa66e'];
+  for(let i=0;i<140;i++) bits.push({x:W/2,y:H*.35,vx:(Math.random()-.5)*14,vy:-Math.random()*13-3,s:4+Math.random()*6,c:cols[i%4],r:Math.random()*6,life:0});
+}
+let lastT=performance.now();
+function loop(now){
+  const dt=Math.min(50,now-lastT)/16.7; lastT=now;
+  cx.clearRect(0,0,W,H);
+  cx.fillStyle='rgba(246,236,214,.75)';
+  for(const f of flakes){
+    f.y+=f.v*dt; f.x+=Math.sin(f.y/40+f.p)*.35*dt;
+    if(f.y>H+5){f.y=-5;f.x=Math.random()*W;}
+    cx.beginPath();cx.arc(f.x,f.y,f.r,0,6.3);cx.fill();
+  }
+  for(const b of bits){
+    b.vy+=.32*dt; b.x+=b.vx*dt; b.y+=b.vy*dt; b.r+=.2*dt; b.life+=dt;
+    cx.save();cx.translate(b.x,b.y);cx.rotate(b.r);cx.fillStyle=b.c;cx.fillRect(-b.s/2,-b.s/4,b.s,b.s/2);cx.restore();
+  }
+  bits=bits.filter(b=>b.y<H+20&&b.life<400);
+  if(mode==='idle'&&rotG&&!reduced) setRot((rot+.12*dt)%360);
+  requestAnimationFrame(loop);
+}
+size(); addEventListener('resize',size);
+buildWheel(DATA.names);
+if(!reduced){
+  for(let i=0;i<55;i++) flakes.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:1+Math.random()*2.2,v:.4+Math.random()*.9,p:Math.random()*6});
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
