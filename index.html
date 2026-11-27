@@ -125,7 +125,7 @@ button.quiet{background:transparent; color:var(--ink); box-shadow:none; border:2
       <button id="enter" type="submit">C'est parti</button>
       <p id="err" class="err" role="alert"></p>
     </form>
-    <p class="small">Vincent t'a envoyé un code rien que pour toi. Il ouvre ta roue, et personne d'autre ne verra ton résultat.</p>
+    <p class="small">Laurane et Vincent t'ont envoyé un code rien que pour toi. Il ouvre ta roue, et personne d'autre ne verra ton résultat.</p>
   </section>
 
   <section id="play" class="panel" hidden>
@@ -221,7 +221,7 @@ $('codeForm').addEventListener('submit',e=>{
   const code=norm($('code').value);
   if(!code){$('err').textContent='Entre le code reçu dans ton message.';return;}
   const o=open(code);
-  if(!o){$('err').textContent='Ce code n\'existe pas. Vérifie le message de Vincent.';return;}
+  if(!o){$('err').textContent='Ce code n\'existe pas. Vérifie le message de Laurane et Vincent.';return;}
   me=o; $('err').textContent='';
   me.names=shuffle(DATA.names.filter(n=>n!==o.n));
   mode='ready'; buildWheel(me.names);
